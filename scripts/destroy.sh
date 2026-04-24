@@ -1,5 +1,6 @@
 #! /bin/bash
-# destroy
+# destroy.sh
 
-oc delete -f 20-nodejs-postgresql-persistent
-oc delete -f 00-namespaces
+set -euo pipefail
+
+oc delete -k nodejs-postgresql-persistent-app/base

@@ -7,7 +7,6 @@ metadata:
   name: nodejs-postgresql-persistent
   namespace: cluster-validation-nodejs
 spec:
-  host: ""
   to:
     kind: Service
     name: nodejs-postgresql-persistent

@@ -12,22 +12,16 @@ spec:
     to:
       kind: ImageStreamTag
       name: nodejs-postgresql-persistent:latest
-  postCommit: {}
   source:
-    contextDir: ""
     git:
-      ref: ""
+      ref: "16.x"
       uri: https://github.com/nodeshift-starters/nodejs-rest-http-crud.git
     type: Git
   strategy:
     sourceStrategy:
-      env:
-        - name: NPM_MIRROR
-          value: ""
       from:
-        kind: ImageStreamTag
-        name: nodejs-12-ubi8:latest
+        kind: DockerImage
+        name: registry.access.redhat.com/ubi9/nodejs-20:latest
     type: Source
   triggers:
-    - type: ImageChange
     - type: ConfigChange

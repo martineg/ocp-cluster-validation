@@ -3,7 +3,6 @@ kind: Service
 metadata:
   annotations:
     description: Exposes and load balances the application pods
-    service.alpha.openshift.io/dependencies: '[{"name": "postgresql", "kind": "Service"}]'
   labels:
     app: nodejs-postgresql-persistent
     template: nodejs-postgresql-persistent

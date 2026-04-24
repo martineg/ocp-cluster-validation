@@ -1,5 +1,5 @@
-apiVersion: apps.openshift.io/v1
-kind: DeploymentConfig
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   labels:
     app: nodejs-postgresql-persistent
@@ -9,17 +9,19 @@ metadata:
 spec:
   replicas: 1
   selector:
-    name: postgresql
+    matchLabels:
+      name: postgresql
   strategy:
     type: Recreate
   template:
     metadata:
       labels:
         name: postgresql
-      name: postgresql
     spec:
       containers:
-        - env:
+        - name: postgresql
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          env:
             - name: POSTGRESQL_USER
               valueFrom:
                 secretKeyRef:
@@ -37,33 +39,35 @@ spec:
                 secretKeyRef:
                   key: database-admin-password
                   name: nodejs-postgresql-persistent
-          image: ' '
-          livenessProbe:
-            initialDelaySeconds: 30
-            tcpSocket:
-              port: 5432
-            timeoutSeconds: 1
-          name: postgresql
           ports:
             - containerPort: 5432
+          livenessProbe:
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 30
+            timeoutSeconds: 1
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+            periodSeconds: 10
           resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
             limits:
+              cpu: 500m
               memory: 256Mi
           volumeMounts:
-            - mountPath: /var/lib/postgresql/data
+            - mountPath: /var/lib/pgsql/data
               name: postgresql-data
       volumes:
         - name: postgresql-data
           persistentVolumeClaim:
             claimName: postgresql
-  triggers:
-    - imageChangeParams:
-        automatic: true
-        containerNames:
-          - postgresql
-        from:
-          kind: ImageStreamTag
-          name: postgresql:10
-          namespace: openshift
-      type: ImageChange
-    - type: ConfigChange

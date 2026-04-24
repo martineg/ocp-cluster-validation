@@ -1,27 +1,45 @@
-apiVersion: apps.openshift.io/v1
-kind: DeploymentConfig
+apiVersion: apps/v1
+kind: Deployment
 metadata:
-  annotations:
-    app.openshift.io/connects-to: >-
-      [{"apiVersion":"apps.openshift.io/v1","kind":"DeploymentConfig","name":"postgresql"}]
   labels:
     app: nodejs-postgresql-persistent
   name: nodejs-postgresql-persistent
   namespace: cluster-validation-nodejs
+  annotations:
+    app.openshift.io/connects-to: >-
+      [{"apiVersion":"apps/v1","kind":"Deployment","name":"postgresql"}]
+    image.openshift.io/triggers: >-
+      [{"from":{"kind":"ImageStreamTag","name":"nodejs-postgresql-persistent:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"nodejs-postgresql-persistent\")].image","pause":"false"}]
 spec:
   replicas: 1
   selector:
-    name: nodejs-postgresql-persistent
+    matchLabels:
+      name: nodejs-postgresql-persistent
   strategy:
     type: Recreate
   template:
     metadata:
       labels:
         name: nodejs-postgresql-persistent
-      name: nodejs-postgresql-persistent
     spec:
+      initContainers:
+        - name: wait-for-postgresql
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          command:
+            - /bin/sh
+            - -c
+            - until pg_isready -h postgresql -p 5432; do echo "waiting for postgresql"; sleep 2; done
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
       containers:
-        - env:
+        - name: nodejs-postgresql-persistent
+          image: nodejs-postgresql-persistent:latest
+          env:
             - name: DATABASE_SERVICE_NAME
               value: postgresql
             - name: POSTGRESQL_USER
@@ -41,16 +59,14 @@ spec:
                 secretKeyRef:
                   key: database-admin-password
                   name: nodejs-postgresql-persistent
-          image: ' '
+          ports:
+            - containerPort: 8080
           livenessProbe:
             httpGet:
               path: /
               port: 8080
             initialDelaySeconds: 30
             timeoutSeconds: 3
-          name: nodejs-postgresql-persistent
-          ports:
-            - containerPort: 8080
           readinessProbe:
             httpGet:
               path: /
@@ -58,15 +74,9 @@ spec:
             initialDelaySeconds: 3
             timeoutSeconds: 3
           resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
             limits:
+              cpu: 500m
               memory: 256Mi
-  triggers:
-    - imageChangeParams:
-        automatic: true
-        containerNames:
-          - nodejs-postgresql-persistent
-        from:
-          kind: ImageStreamTag
-          name: nodejs-postgresql-persistent:latest
-      type: ImageChange
-    - type: ConfigChange
